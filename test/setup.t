@@ -19,8 +19,12 @@ Y=$T/opt           # a system-mode prefix
 P=$T/published     # stands in for /usr/local/bin
 mkdir -p "$P"
 
-# Keep the real /usr/local out of every invocation.
-run() { _v=$1; shift; env SHARED_BIN="$P" "$@" sh "$S" "$_v"; }
+# Keep the real /usr/local out of every invocation. ROOT_NAME: whoever
+# owns / here (root on a host, nobody in the jail's user namespace).
+_rn=$(stat -c %U /)
+run() {
+  _v=$1; shift; env SHARED_BIN="$P" ROOT_NAME="$_rn" "$@" sh "$S" "$_v"
+}
 
 # --- user mode: a PAYLOAD tree, with bin/ linked into it -------------------
 # The links must resolve into the payload and NOT into this checkout. Under a
@@ -169,15 +173,15 @@ V=$T/pubwide
 mkdir -p "$V/bin"
 ln -s "$Y/bin/qmk-ripple" "$V/bin/qmk-ripple"
 chmod 777 "$V"
-env SHARED_BIN="$V/bin" PREFIX="$Y" QMKRIPPLE_INSTALL_COPY=1 \
+env SHARED_BIN="$V/bin" ROOT_NAME="$_rn" PREFIX="$Y" QMKRIPPLE_INSTALL_COPY=1 \
   sh "$S" check >/dev/null 2>&1 \
   && fail "an unsafe directory on the PUBLISH path passed the audit; the
 greeter resolves the command through there, so that path decides what runs"
-env SHARED_BIN="$V/bin" PREFIX="$Y" QMKRIPPLE_INSTALL_COPY=1 \
+env SHARED_BIN="$V/bin" ROOT_NAME="$_rn" PREFIX="$Y" QMKRIPPLE_INSTALL_COPY=1 \
   sh "$S" check 2>&1 | grep -q "$V" \
   || fail "the audit failed without naming the unsafe publish directory"
 chmod 755 "$V"
-env SHARED_BIN="$V/bin" PREFIX="$Y" QMKRIPPLE_INSTALL_COPY=1 \
+env SHARED_BIN="$V/bin" ROOT_NAME="$_rn" PREFIX="$Y" QMKRIPPLE_INSTALL_COPY=1 \
   sh "$S" check >/dev/null 2>&1 \
   || fail "the publish-path audit still fails after the directory was
 tightened"

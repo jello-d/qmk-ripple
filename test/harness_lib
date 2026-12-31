@@ -13,6 +13,9 @@
 #
 # Deliberately mirrors vigilance's test/lib.sh so a person moving between the
 # two repos does not have to learn a second harness.
+# A test run on its own is jailed too (test/run already is).
+[ -n "${TEST_JAILED:-}" ] || exec "$(dirname -- "$0")/jail" sh "$0" "$@"
+
 harness_init() {   # <name>
   TEST_NAME=$1
   HERE=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

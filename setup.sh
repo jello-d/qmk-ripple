@@ -131,7 +131,9 @@ _first_bin() { each_bin | head -1 | sed 's|.*/||'; }
 # replace another's entries. A non-root owner is accepted only when it matches
 # the file's own owner, which is what makes this pass for an unprivileged
 # install into a scratch or home prefix while still catching the mixed case.
+# ROOT_NAME is a test seam: in a user namespace root's files read as nobody.
 _audit_path() {
+  _root=${ROOT_NAME:-root}
   [ -e "$1" ] || return 0
   _owner=$(stat -c '%U' "$1" 2>/dev/null) || return 0
   _p=$(dirname "$1")
@@ -139,7 +141,7 @@ _audit_path() {
   while :; do
     _po=$(stat -c '%U' "$_p" 2>/dev/null) || break
     _pm=$(stat -c '%A' "$_p" 2>/dev/null) || break
-    if [ "$_po" != root ] && [ "$_po" != "$_owner" ]; then
+    if [ "$_po" != "$_root" ] && [ "$_po" != "$_owner" ]; then
       echo "[FAIL] $_p is owned by $_po, but $1 is owned by $_owner:"
       echo "       $_po can replace that directory and change what runs"
       _bad=1

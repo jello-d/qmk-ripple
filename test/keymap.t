@@ -47,11 +47,13 @@ cmp -s "$_landed" "$OURS" \
   || fail "the assembled keymap is neither ours nor the board default"
 
 # --- and it still falls back when a package carries no keymap -------------
-mv "$OURS" "$T/ours.c"
+# A scratch COPY of qmk/ without the keymap: moving the repo's own file aside
+# and back lost it to any test killed in between.
+cp -R "$HERE/qmk" "$T/pkg"
+rm -f "$T/pkg/keymap/keymap.c"
 env PATH="$T/bin:$PATH" VIAL_QMK="$T/qmk" \
-  sh "$HERE/qmk/build" drop/cstm65 ripple-fallback >/dev/null 2>&1 || true
+  sh "$T/pkg/build" drop/cstm65 ripple-fallback >/dev/null 2>&1 || true
 _fb=$T/qmk/keyboards/drop/cstm65/keymaps/ripple-fallback/keymap.c
-mv "$T/ours.c" "$OURS"
 grep -q "THE BOARD DEFAULT, NOT OURS" "$_fb" \
   || fail "with no repo keymap, qmk/build did not fall back to the default"
 

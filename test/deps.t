@@ -41,7 +41,7 @@ case $_o in *"[OK]   1 runtime and test deps present; 1 optional not"*) ;;
   *) fail "a good list was not counted: $_o" ;; esac
 printf 'runtime deb x y\n' > "$L"
 _o=$(QMK_RIPPLE_DEPS_LIST=$L sh "$S" check 2>&1) || :
-case $_o in *"unknown kind 'deb'"*"[FAIL] share/deps is malformed"*) ;;
+case $_o in *"unknown kind 'deb'"*"[FAIL] list is malformed"*) ;;
   *) fail "a malformed list was not named: $_o" ;; esac
 
 # --- dep_have: present, missing naming its package, undeclared --------------

@@ -173,42 +173,12 @@ usage() {
 
 # --- deps: share/deps, probed through lib/deps_lib ------------------------
 # lib/deps_lib is the shared-notes canonical, vendored; the list is the only
-# copy of the names. A missing runtime dep FAILs naming its package, a missing
-# test dep WARNs, optional ones are counted and never probed.
+# copy of the names. deps_report renders it: a missing runtime dep FAILs
+# naming its package, a missing test dep WARNs, optional ones are counted.
 . "$HERE/lib/deps_lib"
 # QMK_RIPPLE_DEPS_LIST is a TEST seam (test/deps.t feeds a list it can fail).
 DEPS_LIST=${QMK_RIPPLE_DEPS_LIST:-$HERE/share/deps}
-_check_deps() {
-  if ! _cd_l=$(deps_lines < "$DEPS_LIST"); then
-    echo "[FAIL] share/deps is malformed (above): nothing probed"
-    return 1
-  fi
-  _cd_rc=0; _cd_ok=0; _cd_opt=0
-  while read -r _cd_st _cd_s _cd_k _cd_a _cd_p; do
-    case $_cd_st:$_cd_s in
-      :*) ;;
-      optional:*) _cd_opt=$((_cd_opt + 1)) ;;
-      ok:*) _cd_ok=$((_cd_ok + 1)) ;;
-      tool:runtime)
-        echo "[FAIL] cannot probe $_cd_k $_cd_a: its tool is missing" \
-          "(install $(deps_tool_pkg "$_cd_k"))"; _cd_rc=1 ;;
-      tool:test)
-        echo "[WARN] cannot probe test dep $_cd_k $_cd_a: its tool is" \
-          "missing (install $(deps_tool_pkg "$_cd_k"))" ;;
-      missing:runtime)
-        echo "[FAIL] missing runtime dep:" \
-          "$(deps_want "$_cd_k" "$_cd_a" "$_cd_p")"; _cd_rc=1 ;;
-      missing:test)
-        echo "[WARN] missing test dep: $(deps_want "$_cd_k" "$_cd_a" "$_cd_p")"
-        ;;
-    esac
-  done <<EOF
-$(printf '%s\n' "$_cd_l" | deps_scan)
-EOF
-  [ "$_cd_rc" != 0 ] || echo "[OK]   $_cd_ok runtime and test deps present;" \
-    "$_cd_opt optional not probed"
-  return "$_cd_rc"
-}
+_check_deps() { deps_report "$DEPS_LIST"; }
 
 # Every command the package ships, discovered rather than listed, so adding one
 # to bin/ needs no edit here (and cannot be silently forgotten).

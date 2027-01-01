@@ -122,3 +122,40 @@ deps_want() {
     echo "$1 $2 (install $3)"
   fi
 }
+
+# deps_report <list file> [indent]: a check's deps section, in the fleet's
+# [OK]/[FAIL]/[WARN] form, each line prefixed by <indent>. A missing runtime
+# dep FAILs naming its package, a missing test dep WARNs, optional ones are
+# counted and never probed. Non-zero on a runtime miss or a malformed list.
+deps_report() {
+  _dr_i=${2:-}
+  if ! _dr_l=$(deps_lines < "$1"); then
+    echo "${_dr_i}[FAIL] ${1##*/} is malformed (above): nothing probed"
+    return 1
+  fi
+  _dr_rc=0; _dr_ok=0; _dr_opt=0
+  while read -r _dr_st _dr_s _dr_k _dr_a _dr_p; do
+    case $_dr_st:$_dr_s in
+    :*) ;;
+    optional:*) _dr_opt=$((_dr_opt + 1)) ;;
+    ok:*) _dr_ok=$((_dr_ok + 1)) ;;
+    tool:runtime)
+      echo "${_dr_i}[FAIL] cannot probe $_dr_k $_dr_a: its tool is missing" \
+        "(install $(deps_tool_pkg "$_dr_k"))"; _dr_rc=1 ;;
+    tool:*)
+      echo "${_dr_i}[WARN] cannot probe test dep $_dr_k $_dr_a: its tool is" \
+        "missing (install $(deps_tool_pkg "$_dr_k"))" ;;
+    missing:runtime)
+      echo "${_dr_i}[FAIL] missing runtime dep:" \
+        "$(deps_want "$_dr_k" "$_dr_a" "$_dr_p")"; _dr_rc=1 ;;
+    missing:*)
+      echo "${_dr_i}[WARN] missing test dep:" \
+        "$(deps_want "$_dr_k" "$_dr_a" "$_dr_p")" ;;
+    esac
+  done <<DEPS_EOF
+$(printf '%s\n' "$_dr_l" | deps_scan)
+DEPS_EOF
+  [ "$_dr_rc" != 0 ] || echo "${_dr_i}[OK]   $_dr_ok runtime and test deps" \
+    "present; $_dr_opt optional not probed"
+  return "$_dr_rc"
+}

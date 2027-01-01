@@ -44,6 +44,21 @@ _o=$(QMK_RIPPLE_DEPS_LIST=$L sh "$S" check 2>&1) || :
 case $_o in *"unknown kind 'deb'"*"[FAIL] list is malformed"*) ;;
   *) fail "a malformed list was not named: $_o" ;; esac
 
+# --- the VERDICT, against a clean install ----------------------------------
+# check fails for other reasons in the jail (nothing installed), so an exit
+# asserted there says nothing about the deps fold. A clean scratch install
+# passes its check, and a runtime miss alone must turn it red.
+U=$T/u; run_s() { env PREFIX="$U" SHARED_BIN="$T/pub" "$@"; }
+mkdir -p "$T/pub"
+run_s sh "$S" install >/dev/null 2>&1 || fail "scratch install failed"
+printf 'runtime cmd sh dash\ntest cmd no-such-t pkg-t\n' > "$L"
+_rc=0; QMK_RIPPLE_DEPS_LIST=$L run_s sh "$S" check >"$T/c" 2>&1 || _rc=$?
+[ "$_rc" = 0 ] || fail "a clean install with its deps present failed:
+$(cat "$T/c")"
+printf 'runtime cmd no-such-r pkg-r\n' > "$L"
+_rc=0; QMK_RIPPLE_DEPS_LIST=$L run_s sh "$S" check >/dev/null 2>&1 || _rc=$?
+[ "$_rc" != 0 ] || fail "a runtime miss did not fail an otherwise clean check"
+
 # --- dep_have: present, missing naming its package, undeclared --------------
 printf 'test cmd sh dash\ntest cmd no-such-h pkg-h\n' > "$L"
 QMK_RIPPLE_DEPS_LIST=$L dep_have cmd sh || fail "dep_have missed a present dep"

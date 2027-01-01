@@ -230,8 +230,11 @@ Standalone, no provisioner:
 `setup.sh check` verifies the payload, the links and the system deps;
 `setup.sh uninstall` removes the links it owns plus the payload, leaving a
 same-named command from elsewhere alone. `setup.sh deps` prints the system
-deps (`share/deps`, the only list of them), which a provisioner installs;
-setup.sh itself never runs apt.
+deps (`share/deps`, the only list of them), which a provisioner installs.
+`./setup.sh deps install` installs the missing ones (`test` or `optional`
+for those scopes): it says what is needed and that it takes root, then runs
+`sudo apt-get install`, and `install` does the same on a terminal before
+placing anything.
 
 ### The payload tree
 

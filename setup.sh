@@ -5,6 +5,9 @@
 #   sh setup.sh check       verify those links ([OK]/[FAIL] + exit code)
 #   sh setup.sh uninstall   remove only the links that point into THIS checkout
 #   sh setup.sh deps        the system deps (share/deps), one per line
+#   sh setup.sh deps install [runtime|test|optional...]
+#                           install the missing ones (default runtime)
+#                           with sudo apt-get; `install` offers it
 #
 # Two callers, one contract:
 #   - a human, standalone: clone the repo, run `sh setup.sh install`.
@@ -178,7 +181,7 @@ usage() {
 . "$HERE/lib/deps_lib"
 # QMK_RIPPLE_DEPS_LIST is a TEST seam (test/deps.t feeds a list it can fail).
 DEPS_LIST=${QMK_RIPPLE_DEPS_LIST:-$HERE/share/deps}
-_check_deps() { deps_report "$DEPS_LIST"; }
+_check_deps() { deps_report "$DEPS_LIST" '' "$0"; }
 
 # Every command the package ships, discovered rather than listed, so adding one
 # to bin/ needs no edit here (and cannot be silently forgotten).
@@ -268,6 +271,9 @@ _payload_stage() {
 }
 
 do_install() {
+  # Deps first, before anything is placed: on a terminal the missing ones
+  # are installed (sudo asks); off one the command is named and this fails.
+  deps_ensure "$DEPS_LIST" "$0" || return 1
   mkdir -p "$BIN"
   if [ "$COPY" = 1 ]; then _verb=copied; else _verb=linked; fi
   # USER MODE: stage the payload FIRST, so the links below have something real
@@ -525,13 +531,25 @@ EOF
   echo "    sudo rm -f /etc/udev/rules.d/60-qmk-ripple.rules"
 }
 
+# _deps_verb deps [install [scope...]]: the list, or installing from it
+# (deps_install: what is missing, that root is needed, then sudo apt-get).
+# Any other argument is refused with 1: 2 would read as "not adopted".
+_deps_verb() {
+  [ "$#" -gt 1 ] || { deps_lines < "$DEPS_LIST"; return; }
+  [ "$2" = install ] || {
+    echo "setup.sh: deps takes only 'install' ('$2'): one list" >&2; exit 1; }
+  shift 2
+  for _ds; do
+    case $_ds in runtime|test|optional) ;;
+      *) echo "setup.sh: deps install: no scope '$_ds'" >&2; exit 1 ;; esac
+  done
+  deps_install "$DEPS_LIST" "$@"
+}
+
 case "${1:-}" in
   install)   do_install ;;
   check)     do_check ;;
   uninstall) do_uninstall ;;
-  deps)      [ "$#" -le 1 ] || {
-               echo "setup.sh: deps takes no option ('$2'): one list" >&2
-               exit 1; }
-             deps_lines < "$DEPS_LIST" ;;
+  deps)      _deps_verb "$@" ;;
   *)         usage ;;
 esac

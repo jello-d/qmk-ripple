@@ -1,0 +1,25 @@
+# share/deps - qmk-ripple's system deps, its ONLY list. `sh setup.sh deps`
+# prints it, `sh setup.sh check` probes it, and the tests read it (harness
+# `dep_have`), never a copy of the names. Grammar and rules: shared-notes
+# _install-placement.md, "setup.sh deps".
+#
+#   <scope> <kind> <arg> <pkg>      pkg `-`: no apt package provides it
+
+# --- runtime ---------------------------------------------------------------
+# every command is python3
+runtime cmd python3 python3
+# qmk-ripple-admin install reloads udev for the access rule, under sudo
+runtime cmd udevadm udev
+runtime cmd sudo    sudo
+
+# --- optional --------------------------------------------------------------
+# flash without --sudo mounts the bootloader drive through udisks
+optional cmd udisksctl udisks2
+# build: the QMK CLI, from pip (`python3 -m pip install --user qmk`)
+optional cmd qmk -
+
+# --- test ------------------------------------------------------------------
+# placement.t checks the generated rule with udev's own parser
+test cmd udevadm udev
+# firmware.t compiles the keymap's config struct to check its EEPROM size
+test cmd gcc     gcc

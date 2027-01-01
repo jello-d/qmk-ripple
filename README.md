@@ -222,13 +222,16 @@ values now are; that pairing is the one duplication left on purpose.
 
 Standalone, no provisioner:
 
+    sh setup.sh check          what is missing, system deps included
     sh setup.sh install        payload + links into ~/.local/bin (idempotent)
     qmk-ripple-admin install   the udev rule (the one privileged step)
     qmk-ripple-bootstrap       if this board has never run the firmware
 
-`setup.sh check` verifies the payload and the links; `setup.sh uninstall`
-removes the links it owns plus the payload, leaving a same-named command from
-elsewhere alone.
+`setup.sh check` verifies the payload, the links and the system deps;
+`setup.sh uninstall` removes the links it owns plus the payload, leaving a
+same-named command from elsewhere alone. `setup.sh deps` prints the system
+deps (`share/deps`, the only list of them), which a provisioner installs;
+setup.sh itself never runs apt.
 
 ### The payload tree
 
@@ -326,6 +329,7 @@ FACT, so most tests pin a host-side table against its firmware counterpart:
     defaults.t   the boot defaults, the x100 conversions, every codec
     firmware.t   jump path, relight gating, versioned save, struct vs EEPROM
     setup.t      user/system install modes, staleness, the shadow guard
+    deps.t       the deps verb, the usage exit, the deps half of check
     placement.t  self-location through a publish, both udev grants
     cli.t        the exit-code contract callers branch on
     check.t      the audit's WARN-vs-FAIL exit contract, arm by arm

@@ -66,7 +66,7 @@ _size=$(grep -E "^#define EECONFIG_USER_DATA_SIZE" "$CFG" | awk '{print $3}')
 [ -n "$_size" ] || note "EECONFIG_USER_DATA_SIZE is not defined in the keymap
   config.h, so the user datablock API is compiled out entirely"
 
-if command -v gcc >/dev/null 2>&1 && [ -n "$_size" ]; then
+if [ -n "$_size" ] && dep_have cmd gcc; then
   cat > "$T/s.c" <<EOF
 #include <stdio.h>
 #include <stddef.h>
@@ -80,8 +80,8 @@ EOF
   else
     note "ripple_config.h does not compile standalone"
   fi
-else
-  printf 'SKIP firmware: no gcc, so the struct/EEPROM size check did not run\n'
+elif [ -n "$_size" ]; then
+  printf '     so the struct/EEPROM size check did not run\n'
   printf '     (everything else in this test did)\n'
 fi
 

@@ -85,7 +85,7 @@ EOF
 
 # udev's own parser, when available. A rule this repo generates but udev
 # rejects would fail at install time on a box, not here.
-if command -v udevadm >/dev/null 2>&1; then
+if dep_have cmd udevadm; then
   py -c 'import qmkripple as q;open("'"$T"'/r.rules","w").write(q.RULE_TEXT)'
   udevadm verify "$T/r.rules" >/dev/null 2>&1 \
     || fail "udevadm rejects the generated rule"

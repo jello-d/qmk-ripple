@@ -4,6 +4,7 @@
 #   sh setup.sh install     symlink bin/* into ~/.local/bin (idempotent)
 #   sh setup.sh check       verify those links ([OK]/[FAIL] + exit code)
 #   sh setup.sh uninstall   remove only the links that point into THIS checkout
+#   sh setup.sh deps        the system deps (share/deps), one per line
 #
 # Two callers, one contract:
 #   - a human, standalone: clone the repo, run `sh setup.sh install`.
@@ -162,9 +163,51 @@ _audit_path() {
   [ "$_bad" = 0 ]
 }
 
+# Exit 2, the usage exit: a provisioner asking a verb this script lacks reads
+# 2 as "not adopted" and anything else as a broken package (shared-notes
+# _install-placement.md).
 usage() {
-  echo "usage: sh setup.sh {install | check | uninstall}" >&2
-  exit 1
+  echo "usage: sh setup.sh {install | check | uninstall | deps}" >&2
+  exit 2
+}
+
+# --- deps: share/deps, probed through lib/deps_lib ------------------------
+# lib/deps_lib is the shared-notes canonical, vendored; the list is the only
+# copy of the names. A missing runtime dep FAILs naming its package, a missing
+# test dep WARNs, optional ones are counted and never probed.
+. "$HERE/lib/deps_lib"
+# QMK_RIPPLE_DEPS_LIST is a TEST seam (test/deps.t feeds a list it can fail).
+DEPS_LIST=${QMK_RIPPLE_DEPS_LIST:-$HERE/share/deps}
+_check_deps() {
+  if ! _cd_l=$(deps_lines < "$DEPS_LIST"); then
+    echo "[FAIL] share/deps is malformed (above): nothing probed"
+    return 1
+  fi
+  _cd_rc=0; _cd_ok=0; _cd_opt=0
+  while read -r _cd_st _cd_s _cd_k _cd_a _cd_p; do
+    case $_cd_st:$_cd_s in
+      :*) ;;
+      optional:*) _cd_opt=$((_cd_opt + 1)) ;;
+      ok:*) _cd_ok=$((_cd_ok + 1)) ;;
+      tool:runtime)
+        echo "[FAIL] cannot probe $_cd_k $_cd_a: its tool is missing" \
+          "(install $(deps_tool_pkg "$_cd_k"))"; _cd_rc=1 ;;
+      tool:test)
+        echo "[WARN] cannot probe test dep $_cd_k $_cd_a: its tool is" \
+          "missing (install $(deps_tool_pkg "$_cd_k"))" ;;
+      missing:runtime)
+        echo "[FAIL] missing runtime dep:" \
+          "$(deps_want "$_cd_k" "$_cd_a" "$_cd_p")"; _cd_rc=1 ;;
+      missing:test)
+        echo "[WARN] missing test dep: $(deps_want "$_cd_k" "$_cd_a" "$_cd_p")"
+        ;;
+    esac
+  done <<EOF
+$(printf '%s\n' "$_cd_l" | deps_scan)
+EOF
+  [ "$_cd_rc" != 0 ] || echo "[OK]   $_cd_ok runtime and test deps present;" \
+    "$_cd_opt optional not probed"
+  return "$_cd_rc"
 }
 
 # Every command the package ships, discovered rather than listed, so adding one
@@ -472,6 +515,7 @@ EOF
         echo "[WARN] $BIN is not on PATH in this shell"
       fi ;;
   esac
+  _check_deps || _rc=1
   return "$_rc"
 }
 
@@ -515,5 +559,9 @@ case "${1:-}" in
   install)   do_install ;;
   check)     do_check ;;
   uninstall) do_uninstall ;;
+  deps)      [ "$#" -le 1 ] || {
+               echo "setup.sh: deps takes no option ('$2'): one list" >&2
+               exit 1; }
+             deps_lines < "$DEPS_LIST" ;;
   *)         usage ;;
 esac

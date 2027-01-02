@@ -28,7 +28,7 @@ run() {
 
 # --- user mode: a PAYLOAD tree, with bin/ linked into it -------------------
 # The links must resolve into the payload and NOT into this checkout. Under a
-# provisioner the checkout is ~/.cache/tackup/pkgs/qmk-ripple, re-cloned every
+# provisioner the checkout is ~/.local/src/qmk-ripple, re-cloned every
 # sweep and wiped on demand, so a link resolving in there works until it
 # abruptly does not. That was the live state on 2026-09-30.
 PAY=$U/share/qmk-ripple
@@ -96,6 +96,23 @@ run check PREFIX="$U" >/dev/null 2>&1 \
 run install PREFIX="$U" >/dev/null   # heal
 run check PREFIX="$U" >/dev/null \
   || fail "check still fails after a re-install healed the payload"
+
+# A COMMAND RESOLVING INTO A PACKAGE CLONE FAILS, at every base a
+# provisioner clones into (a base the check does not know passes silently).
+for _base in h/.local/src usr/local/src var/cache/drydock/pkgs \
+             h/.cache/tackup/pkgs; do
+  _cl=$T/$_base/qmk-ripple/bin; mkdir -p "$_cl"
+  cp "$HERE/bin/qmk-ripple" "$_cl/"
+  ln -sf "$_cl/qmk-ripple" "$U/bin/qmk-ripple"
+  _o=$(run check PREFIX="$U" 2>&1) || :
+  case $_o in *"qmk-ripple resolves into a package clone"*) ;;
+    *) fail "a command resolving into $_base passed the clone check: $_o" ;;
+  esac
+done
+run install PREFIX="$U" >/dev/null   # heal
+_o=$(run check PREFIX="$U" 2>&1) || fail "check after the clone cases: $_o"
+case $_o in *"[OK]   nothing installed resolves into a package clone"*) ;;
+  *) fail "a clean install did not say the clone check passed: $_o" ;; esac
 
 # --- system mode: real files, the shared subset only, lib alongside --------
 run install PREFIX="$Y" QMKRIPPLE_INSTALL_COPY=1 >/dev/null

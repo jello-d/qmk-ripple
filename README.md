@@ -245,7 +245,7 @@ into it:
     ~/.local/bin/<cmd>  ->  ~/.local/share/qmk-ripple/bin/<cmd>
 
 It is a COPY and not a link farm because, as a managed package, "this checkout"
-is `~/.cache/tackup/pkgs/qmk-ripple`, a clone re-cloned on every sweep and
+is `~/.local/src/qmk-ripple`, a clone re-cloned on every sweep and
 wiped on demand. Linking `~/.local/bin` straight at it means every command on
 PATH dangles the next time it is wiped.
 

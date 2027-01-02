@@ -24,9 +24,10 @@
 #
 # WHY IT CHANGED, and it was a live breakage rather than tidiness: this script
 # used to symlink ~/.local/bin straight at the checkout, and under a provisioner
-# the "checkout" is ~/.cache/tackup/pkgs/qmk-ripple, a clone RE-CLONED on every
-# sweep and wiped on demand. Every link dangled on the next wipe. Measured here
-# 2026-09-30, before the conversion: `check` reported
+# the "checkout" is a pin clone (now ~/.local/src/qmk-ripple; then
+# ~/.cache/tackup/pkgs/qmk-ripple), RE-CLONED on every sweep and wiped on
+# demand. Every link dangled on the next wipe. Measured here 2026-09-30,
+# before the conversion: `check` reported
 #
 #     [FAIL] ~/.local/bin/qmk-ripple-admin does not point into this checkout
 #            (~/.cache/tackup/pkgs/qmk-ripple/bin/... !=
@@ -434,9 +435,13 @@ EOF
   [ "$_n" -gt 0 ] || { echo "[FAIL] no executables in $HERE/bin"; _rc=1; }
   # NOTHING ON PATH MAY RESOLVE INTO A PACKAGE CLONE. This is the invariant the
   # payload conversion exists to establish, so it is asserted directly rather
-  # than inferred from the link checks above: a provisioner RE-CLONES
-  # ~/.cache/tackup/pkgs/<pkg> on every sweep and wipes it on demand, so a link
-  # resolving in there works right up until it silently does not.
+  # than inferred from the link checks above: a provisioner RE-CLONES its
+  # package clones on every sweep and wipes them on demand, so a link
+  # resolving in there works right up until it silently does not. The clone
+  # bases, every one a provisioner has used: drydock's ~/.local/src/<pkg>
+  # and /usr/local/src/<pkg> (contract 52), its root mode's
+  # /var/cache/<prog>/pkgs, and the retired ~/.cache/<prog>/pkgs. A base
+  # missing here makes this check pass without looking.
   #
   # Deliberately matched on the PATH SHAPE and not on $HERE. Running this script
   # FROM the clone is the normal provisioner case and is fine, because the
@@ -446,7 +451,7 @@ EOF
   for _p in "$PAY" $(each_bin | sed "s|^$HERE/bin/|$BIN/|"); do
     [ -e "$_p" ] || continue
     case "$(readlink -f "$_p")" in
-      */.cache/tackup/pkgs/*)
+      */.local/src/*|*/usr/local/src/*|*/var/cache/*/pkgs/*|*/.cache/*/pkgs/*)
         echo "[FAIL] $_p resolves into a package clone:"
         echo "       $(readlink -f "$_p")"
         echo "       that clone is re-cloned every sweep, so this will dangle"
